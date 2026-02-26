@@ -1,12 +1,11 @@
 import React from 'react';
-import { AppProvider} from './src/context/AppContext';
-import AppNavigator
-from './src/navigation/AppNavigation';
-
-export default function App(){
-  return(
-    <AppProvider>
-      <AppNavigator />
-    </AppProvider>
-  )
+import { AppProvider } from './src/context/AppContext';
+import AppNavigator from './src/navigation/AppNavigator';
+export default function App() {
+ return (
+ // O Provider envolve o app inteiro
+ <AppProvider>
+ <AppNavigator />
+ </AppProvider>
+ );
 }

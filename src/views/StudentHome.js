@@ -1,51 +1,126 @@
-import { View, Text, StyleSheet, touchableOpacity, TouchableOpacity } from 'react-native'
-
+import React, { useContext, useState, useEffect } from 'react';
+import { View, TouchableOpacity, Text, StyleSheet, Alert } from 'react-native';
+import { AppContext } from '../context/AppContext';
+import { checkMarketStatus } from '../utils/marketRules';
+// IMPORTAMOS AS FUNÇÕES DO API.JS
+import StudentHeader from '../components/StudentHeader';
+import ClockStatus from '../components/ClockStatus';
+import TicketButton from '../components/TicketButton';
+import TicketActionArea from '../components/TicketActionArea';
+// Remover o requestNewTicket daqui, pois ele foi pro Hook
+import { checkTodayTicket } from '../services/api';
+// IMPORTAR O NOVO "CÉREBRO" (O Hook que criamos)
+import { useSecureTicket } from '../viewmodels/useSecureTicket';
 export default function StudentHome() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Area do Estudante</Text>
-      <Text style={styles.subtitle}>Bem vindo estudante</Text>
-      <TouchableOpacity style={styles.button}>
-        <Text style={styles.buttonText} onPress={() => logout()}>Sair Logout</Text>
-      </TouchableOpacity>
-    </View>
-  )
+const { user, logout } = useContext(AppContext);
+const { purchaseTicket, loading } = useSecureTicket();
+const [currentTime, setCurrentTime] = useState(new Date());
+const handlePressTicket = () => {
+purchaseTicket(user, marketStatus, (newTicket) => {
+setCurrentTicket(newTicket);
+});
+};
+const [marketStatus, setMarketStatus] = useState({
+isOpen: false,
+message: 'Carregando...',
+});
+const [currentTicket, setCurrentTicket] = useState(null);
+// --- 1. VERIFICAR SE JÁ COMEU HOJE ---
+useEffect(() => {
+const loadTicket = async () => {
+if (user) {
+const existingTicket = await checkTodayTicket(user.id);
+setCurrentTicket(existingTicket);
 }
+};
+loadTicket();
+}, [user]);
+// --- 2. RELÓGIO ---
+useEffect(() => {
+const timer = setInterval(() => {
+const now = new Date();
+setCurrentTime(now);
+if (user && user.schedule) {
+setMarketStatus(checkMarketStatus(user));
+} else {
+setMarketStatus({ isOpen: false, message: 'Sem horário definido' });
+}
+}, 1000);
+return () => clearInterval(timer);
+}, [user]);
+// --- 3. PEDIR TICKET (Lógica encapsulada) ---
+const handleRequestTicket = async () => {
+if (!marketStatus.isOpen) return Alert.alert('Aguarde', 'Cantina fechada.');
+try {
+const newTicket = await requestNewTicket(user.id);
+setCurrentTicket(newTicket);
+Alert.alert('Sucesso!', 'Ticket garantido! Bom apetite.');
+} catch (error) {
+const mensagemErro = error.response?.data?.error || 'Erro ao conectar';
+Alert.alert('Atenção', mensagemErro);
+}
+};
+const hasTicket = !!currentTicket;
+if (!user) {
+return (
+<View style={styles.container}>
+<Text>Saindo...</Text>
+</View>
+);
+}
+return (
+<View style={styles.container}>
+<StudentHeader user={user} />
+<ClockStatus
+currentTime={currentTime}
+isOpen={marketStatus.isOpen}
+message={marketStatus.message}
+hasTicket={hasTicket}
+/>
+{currentTicket && (
+<View style={styles.ticketInfo}>
+<Text style={{ color: currentTicket.getStatusColor(marketStatus.isOpen), fontWeight: 'bold' }}>
+STATUS: {currentTicket.getStatusText(marketStatus.isOpen)}
+</Text>
+<Text style={styles.ticketId}>ID: {currentTicket.id}</Text>
+</View>
+)}
 
+<TouchableOpacity onPress={logout} style={styles.logoutButton}>
+<Text style={styles.logoutText}>Sair da conta</Text>
+</TouchableOpacity>
+<TicketActionArea
+loading={loading}
+onPress={handlePressTicket}
+isOpen={marketStatus.isOpen}
+hasTicket={hasTicket}
+/>
+</View>
+);
+}
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-  title: {
-    fontSize: 24,
-    fontWeighth: 'bold',
-    marginBottom: 40,
-    color: '#333',
-  },
-  subtitle: {
-        fontSize: 18,
-        marginBottom: 20,
-        color: '#666',
-  },
-  button: {
-    width: '80%',
-    paddingVertical: 15,
-    borderRadius:15,
-    alignItems: 'center',
-    elevation: 3,
-    textShadowColor: '#000',
-    textShadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.2,
-    shadowRadius:2,
-  },
-
-  buttonText: {
-    fontSize: 18,
-    color: "#fff",
-    fontWeight: 'bold',
-    textTransform: "uppercase"
-  },
+container: {
+flex: 1,
+justifyContent: 'center',
+alignItems: 'center',
+backgroundColor: '#e0f7fa',
+padding: 20,
+},
+ticketInfo: {
+marginBottom: 10,
+alignItems: 'center',
+backgroundColor: 'white',
+padding: 8,
+borderRadius: 8,
+elevation: 2,
+},
+ticketId: { fontSize: 10, color: '#999', marginTop: 2 },
+logoutButton: { marginTop: 20, padding: 10 },
+logoutText: { color: '#006064', fontWeight: 'bold' },
+loadingBox: {
+height: 50,
+justifyContent: 'center',
+alignItems: 'center',
+marginVertical: 10,
+},
 });
